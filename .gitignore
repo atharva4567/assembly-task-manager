@@ -1,0 +1,5 @@
+# build output and local backups
+build/
+taskmgr.exe
+__pycache__/
+*.pyc
