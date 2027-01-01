@@ -3,9 +3,9 @@
 A Windows task manager written entirely in x64 assembly (NASM). One small
 executable, no C runtime.
 
-[![Watch the launch video](media/launch.png)](https://github.com/atharva4567/assembly-task-manager/blob/main/media/launch.mp4)
+https://github.com/user-attachments/assets/c93fb231-906f-430c-bdb7-6546a8b194dd
 
-*Watch the launch video (67 seconds, with sound). The programs shown in it are made up.*
+*The launch video, 67 seconds with sound. The programs shown in it are made up. Also in [media/launch.mp4](media/launch.mp4).*
 
 - Processes grouped by program or shown as a tree, with live tiles, filtering and sorting
 - Performance graphs for CPU, memory, disk, network and GPU
