@@ -13,6 +13,12 @@ https://github.com/user-attachments/assets/c93fb231-906f-430c-bdb7-6546a8b194dd
 - Process details: threads, modules, memory and network
 - Light and dark theme, per-monitor scaling
 
+## Download
+
+**[Download AssemblyTaskManager.exe](https://github.com/atharva4567/assembly-task-manager/releases/latest/download/AssemblyTaskManager.exe)** (157 KB) and run it. Needs 64-bit Windows.
+
+The file isn't code-signed, so Windows SmartScreen may warn you the first time.
+
 ## Build
 
 Needs NASM and GNU ld (MinGW-w64) on the PATH.
