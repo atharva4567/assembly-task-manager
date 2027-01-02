@@ -181,11 +181,7 @@ proc users_compare              ; rcx = a, rdx = b, r8d = col  ->  eax
     mov  eax, [rsi+rbx]
     mov  ecx, [rdi+rbx]
 .number:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
     jmp  %$ret
 .string:
     api  lstrcmpiW, &rsi+rbx, &rdi+rbx

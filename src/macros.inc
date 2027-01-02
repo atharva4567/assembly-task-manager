@@ -286,5 +286,14 @@ default rel
     je  %3
 %endmacro
 
+; eax = 1, 0 or -1 for a > b, a = b, a < b, unsigned   (clobbers edx)
+%macro order 2
+    xor  edx, edx
+    cmp  %1, %2
+    seta dl
+    sbb  edx, 0
+    mov  eax, edx
+%endmacro
+
 ; colours are written 0xRRGGBB and stored as COLORREF 0x00BBGGRR
 %define HEX(x) ((((x)>>16)&0xFF)|((x)&0xFF00)|(((x)&0xFF)<<16))

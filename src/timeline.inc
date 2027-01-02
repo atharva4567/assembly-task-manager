@@ -423,11 +423,7 @@ proc ev_compare                 ; rcx = a, rdx = b, r8d = col  ->  eax
     cmp  eax, ecx
     je   .time
 .order:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
     jmp  %$ret
 .name:
     api  lstrcmpiW, &rsi+EV.name, &rdi+EV.name

@@ -186,11 +186,7 @@ proc apps_compare               ; rcx = a, rdx = b, r8d = col  ->  eax
     mov  rax, [rsi+AP.pid]
     mov  rcx, [rdi+AP.pid]
 .number:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
 endproc
 
 proc apps_heat                  ; rcx = AP*, edx = col

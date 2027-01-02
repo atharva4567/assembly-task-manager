@@ -84,14 +84,6 @@ struc PR
     .tsib     resq 1
     .depth    resd 1
     .gpu      resd 1            ; tenths of a percent, busiest engine
-    .utime    resq 1            ; raw counters for the details window
-    .ktime    resq 1
-    .rbytes   resq 1
-    .wbytes   resq 1
-    .commit   resq 1
-    .peakws   resq 1
-    .faults   resd 1
-              resd 1
     .hotsince resq 1            ; tick since which it is busy, 0 = is not
     .membase  resq 1            ; memory at the start of the window, -1 = none yet
     .memtick  resq 1
@@ -274,20 +266,6 @@ proc proc_refresh
     mov  [rdi+PR.prio], eax
     mov  rax, [rsi+SPI.wspriv]
     mov  [rdi+PR.mem], rax
-    mov  rax, [rsi+SPI.utime]
-    mov  [rdi+PR.utime], rax
-    mov  rax, [rsi+SPI.ktime]
-    mov  [rdi+PR.ktime], rax
-    mov  rax, [rsi+SPI.rbytes]
-    mov  [rdi+PR.rbytes], rax
-    mov  rax, [rsi+SPI.wbytes]
-    mov  [rdi+PR.wbytes], rax
-    mov  rax, [rsi+SPI.commit]
-    mov  [rdi+PR.commit], rax
-    mov  rax, [rsi+SPI.peakws]
-    mov  [rdi+PR.peakws], rax
-    mov  eax, [rsi+SPI.pgfaults]
-    mov  [rdi+PR.faults], eax
     test r15d, r15d
     jnz  .suspended
 
@@ -955,6 +933,36 @@ proc eco_query
     xor  eax, eax
 endproc
 
+; Programs switch it on and off by themselves, so look again after every refresh,
+; while it can be seen.
+proc eco_refresh
+    cmp  dword [g_page], PAGE_PROC
+    je   .visible
+    cmp  qword [g_dtl], 0
+    je   %$ret
+.visible:
+    lea  rbx, [g_procs]
+    mov  rsi, [pages+PG.count]
+.next:
+    test rsi, rsi
+    jz   %$ret
+    api  OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, 0, dword [rbx+PR.pid]
+    test rax, rax
+    jz   .skip
+    mov  rdi, rax
+    and  dword [rbx+PR.flags], ~PF_ECO
+    inv  eco_query, rdi
+    test eax, eax
+    jz   .close
+    or   dword [rbx+PR.flags], PF_ECO
+.close:
+    api  CloseHandle, rdi
+.skip:
+    add  rbx, PR.size
+    dec  rsi
+    jmp  .next
+endproc
+
 ; rcx = process handle, rdx = out (64 WCHARs).  Account names are cached by SID
 ; because LookupAccountSid can go out to a domain controller.
 proc token_user
@@ -1307,11 +1315,7 @@ proc proc_compare               ; rcx = a, rdx = b, r8d = col  ->  eax
     and  eax, PF_WOW|PF_X64
     and  ecx, PF_WOW|PF_X64
 .number:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
     jmp  %$ret
 .equal:
     xor  eax, eax
@@ -1928,14 +1932,6 @@ proc act_efficiency
     mov  esi, eax
 .updated:
     api  CloseHandle, rbx
-    inv  proc_bypid, [g_target+PR.pid]
-    test rax, rax
-    jz   .refresh
-    and  dword [rax+PR.flags], ~PF_ECO
-    test r12d, r12d
-    jz   .refresh
-    or   dword [rax+PR.flags], PF_ECO
-.refresh:
     inv  tick
     test esi, esi
     jz   %$ret

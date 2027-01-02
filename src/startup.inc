@@ -210,7 +210,7 @@ proc command_to_path
 .cut:
     mov  word [rcx], 0
     jmp  .copy
-.bare:                          ; unquoted: the longest prefix that is a file
+.bare:                          ; unquoted: the shortest prefix that is a file
     mov  rbx, rsi
 .space:
     movzx eax, word [rbx]
@@ -225,7 +225,11 @@ proc command_to_path
     mov  word [rbx], 0
     api  PathFileExistsW, rsi
     test eax, eax
-    jnz  .copy
+    jz   .longer
+    api  PathIsDirectoryW, rsi
+    test eax, eax
+    jz   .copy
+.longer:
     mov  [rbx], r12w
     test r12d, r12d
     jz   .firstword

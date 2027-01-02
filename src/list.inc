@@ -179,11 +179,7 @@ proc cmp_rows                   ; rcx = a, rdx = b, r8 = page  ->  eax
     jmp  %$ret
 .tie:                           ; a total order keeps rows from trading places
     mov  rax, [rsi+ITEM_KEY]
-    xor  edx, edx
-    cmp  rax, [rdi+ITEM_KEY]
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, [rdi+ITEM_KEY]
 endproc
 
 ; Bottom-up merge sort of the row pointers.   rcx = page

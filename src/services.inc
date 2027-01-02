@@ -275,11 +275,7 @@ proc svc_compare                ; rcx = a, rdx = b, r8d = col  ->  eax
 .number:
     mov  eax, [rsi+rbx]
     mov  ecx, [rdi+rbx]
-    xor  edx, edx
-    cmp  eax, ecx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order eax, ecx
     jmp  %$ret
 .string:
     api  lstrcmpiW, [rsi+rbx], [rdi+rbx]

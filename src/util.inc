@@ -226,7 +226,15 @@ proc fmt_count
     mov  r12, rax               ; millions
     test rax, rax
     jz   .mid
+    cmp  rax, rcx
+    jae  .billions
     api  wsprintfW, rbx, "%u,%03u,%03u", r12, rdi, rsi
+    jmp  %$ret
+.billions:
+    xor  edx, edx
+    div  rcx
+    mov  r12, rdx
+    api  wsprintfW, rbx, "%u,%03u,%03u,%03u", rax, r12, rdi, rsi
     jmp  %$ret
 .mid:
     api  wsprintfW, rbx, "%u,%03u", rdi, rsi
@@ -322,6 +330,7 @@ endproc
 ; over to this one, which exits once the launch has succeeded.
 proc restart_admin
     local %$path, 1040
+    inv  settings_save          ; before the new one reads them
     api  GetModuleFileNameW, 0, &%$path, 520
     api  ShellExecuteW, [g_hwnd], "runas", &%$path, "/elevated", 0, SW_SHOWNORMAL
     cmp  rax, 32

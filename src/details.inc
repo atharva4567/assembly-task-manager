@@ -210,8 +210,14 @@ DHISTS     equ 7
 
 proc dtl_open                   ; rcx = PR*, may be g_target
     local %$wc, WNDCLASSEXW.size
-    mov  rdx, rcx
-    inv  mcopy, &g_dpr, rdx, PR.size
+    mov  rbx, rcx
+    inv  proc_bypid, [rbx+PR.pid]
+    test rax, rax
+    jz   .gone
+    mov  rax, [rax+PR.ctime]
+    cmp  rax, [rbx+PR.ctime]
+    jne  .gone
+    inv  mcopy, &g_dpr, rbx, PR.size
     inv  hist_init, &h_cpu, HIST*DHISTS
     xor  eax, eax
     mov  [g_dtick], rax
@@ -272,6 +278,9 @@ proc dtl_open                   ; rcx = PR*, may be g_target
 .front:
     api  ShowWindow, [g_dtl], ebx
     api  SetForegroundWindow, [g_dtl]
+    jmp  %$ret
+.gone:
+    api  MessageBoxW, [g_owner], "That process is no longer running.", "Task Manager", MB_OK|MB_ICONINFORMATION
 endproc
 
 proc dtl_cmdline
@@ -525,10 +534,14 @@ proc dtl_sample
     mov  r15, rax
     sub  r15, [g_dtick]
     cmp  qword [g_dtick], 0
-    mov  [g_dtick], rax
-    jne  .elapsed
+    je   .first
+    cmp  r15, 200               ; too soon, as in proc_refresh
+    jb   %$ret
+    jmp  .elapsed
+.first:
     xor  r15d, r15d
 .elapsed:
+    mov  [g_dtick], rax
     imul r15, r15, 10000        ; ms to 100 ns
     ; share of the kernel in the time used
     mov  rax, [g_dspi+SPI.ktime]
@@ -759,11 +772,7 @@ proc dth_compare                ; rcx = a, rdx = b, r8d = col  ->  eax
     mov  rax, [rsi+TH.time]
     mov  rcx, [rdi+TH.time]
 .order:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
 endproc
 
 ; ------------------------------------------------------------- network ----
@@ -884,11 +893,7 @@ proc dmd_compare                ; rcx = a, rdx = b, r8d = col  ->  eax
     mov  eax, [rsi+MD.bytes]
     mov  ecx, [rdi+MD.bytes]
 .order:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
     jmp  %$ret
 .string:
     api  lstrcmpiW, &rsi+rbx, &rdi+rbx

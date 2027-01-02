@@ -441,11 +441,7 @@ proc net_compare                ; rcx = a, rdx = b, r8d = col  ->  eax
     mov  eax, [rsi+rbx]
     mov  ecx, [rdi+rbx]
 .order:
-    xor  edx, edx
-    cmp  rax, rcx
-    seta dl
-    sbb  edx, 0
-    mov  eax, edx
+    order rax, rcx
     jmp  %$ret
 .name:
     api  lstrcmpiW, &rsi+NC.name, &rdi+NC.name

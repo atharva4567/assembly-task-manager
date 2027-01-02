@@ -44,7 +44,8 @@ Needs 64-bit Python. The tests open their windows on a hidden desktop.
 ```powershell
 python tests/core.py
 python tests/smoke.py
+python tests/window.py
 python tests/limits.py
 ```
 
-`REVIEW.md` holds notes from an earlier review.
+`REVIEW.md` says what each test covers and lists the known limits.

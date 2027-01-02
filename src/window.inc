@@ -102,7 +102,6 @@ btn_defs:                       ; id, glyph, text
     dqstr "Clear"
     dd ID_NET_ONLY, 0xE71C
     dqstr "Only this process"
-BTN_DEFS equ ($-btn_defs)/16
 
 speeds: dd 500, 1000, 4000, 0
 
@@ -202,7 +201,8 @@ proc start
     test rax, rax
     jz   .first
     mov  rbx, rax
-    api  PostMessageW, rbx, WM_COMMAND, ID_TRAYSHOW, 0
+    api  AllowSetForegroundWindow, -1
+    api  PostMessageW, rbx, WM_APP_SHOW, 0, 0
     api  SetForegroundWindow, rbx
     api  ExitProcess, 0
 
@@ -261,6 +261,9 @@ proc start
     api  CreateWindowExW, 0, &s_class, "Task Manager", WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN, CW_USEDEFAULT, 0, 100, 100, 0, 0, [g_inst], 0
     test rax, rax
     jz   .quit
+    ; these may also come from programs with fewer rights, when this one is elevated
+    api  ChangeWindowMessageFilterEx, [g_hwnd], WM_APP_SHOW, 1, 0
+    api  ChangeWindowMessageFilterEx, [g_hwnd], dword [g_traymsg], 1, 0
     inv  window_place
 .loop:
     api  GetMessageW, &%$msg, 0, 0, 0
@@ -382,7 +385,13 @@ proc settings_save
     mov  [set_rect], rax
     mov  rax, [%$wp+WINDOWPLACEMENT.rcNormalPosition+8]
     mov  [set_rect+8], rax
+    mov  eax, [%$wp+WINDOWPLACEMENT.flags]
+    shr  eax, 1                 ; WPF_RESTORETOMAXIMIZED
+    and  eax, 1
+    cmp  dword [%$wp+WINDOWPLACEMENT.showCmd], SW_SHOWMINIMIZED
+    je   .max
     api  IsZoomed, [g_hwnd]
+.max:
     mov  [set_max], eax
     mov  eax, [g_page]
     mov  [set_lastpage], eax
@@ -682,7 +691,7 @@ proc layout
     api  DeleteObject, [g_membmp]
     mov  [g_membmp], rsi
     api  ReleaseDC, [g_hwnd], rbx
-    api  InvalidateRect, [g_hwnd], 0, 0
+    inv  perf_clampscroll       ; repaints, too
 endproc
 
 ; Position the search box and the command bar.  Buttons lose their captions
@@ -838,7 +847,10 @@ proc set_page                   ; ecx = page index
     jne  .reload
     inv  measure_mhz
 .reload:
+    cmp  dword [g_page], PAGE_SVC
+    jne  .cue_text
     mov  dword [g_svcfresh], 1
+.cue_text:
     lstr r9, "Filter this list"
     cmp  dword [g_page], PAGE_PROC
     jne  .notproc
@@ -878,6 +890,7 @@ endproc
 
 proc tick                       ; processes and whatever page is showing
     inv  proc_refresh
+    inv  eco_refresh
     inv  apps_refresh
     inv  ev_scan
     cmp  dword [g_unresolved], 0
@@ -1420,7 +1433,6 @@ endproc
 
 TTM_POP       equ 1052
 TTM_ADDTOOLW  equ 1074
-TTM_UPDATE    equ 1053
 TTN_GETDISPINFOW equ -530
 
 section .bss
@@ -1645,6 +1657,7 @@ endproc
 
 section .bss
 g_menukbd resd 1
+g_infilter resd 1             ; the filter box had the focus last, not the list
 g_menuact resd 1
 
 %macro check_flag 2             ; reg, condition memory
@@ -2336,6 +2349,7 @@ proc run_command
     api  PathIsURLW, rsi
     test eax, eax
     jnz  .launch
+    api  StrTrimW, rsi, " "
     api  PathGetArgsW, rsi
     mov  rdi, rax
     cmp  word [rdi], 0
@@ -2415,6 +2429,8 @@ proc main_message
     on   esi, WM_SETFOCUS, .setfocus
     on   esi, WM_APP_TRAY, .tray
     on   esi, WM_APP_SVCDONE, .svcdone
+    on   esi, WM_APP_SHOW, .show
+    on   esi, WM_ENDSESSION, .endsession
     on   esi, WM_DESTROY, .destroy
     cmp  esi, [g_traymsg]       ; Explorer restarted: put the icon back
     je   .taskbar
@@ -2534,6 +2550,10 @@ proc main_message
     jnz  .which
     jmp  .default
 .thislist:
+    cmp  dword [r13+NMHDR.code], NM_SETFOCUS
+    jne  .tolist
+    mov  dword [g_infilter], 0
+.tolist:
     test rax, rax
     jz   .default
     inv  list_notify, rcx, r13
@@ -2561,6 +2581,10 @@ proc main_message
     inv  invalidate_header
     jmp  .zero
 .searchfocus:                   ; repaint the focus frame
+    cmp  r12d, EN_SETFOCUS
+    jne  .frame
+    mov  dword [g_infilter], 1
+.frame:
     inv  invalidate_header
     jmp  .zero
 .enter:                         ; Enter comes through IsDialogMessage
@@ -2692,6 +2716,19 @@ proc main_message
     cmp  eax, [g_npi]
     jae  .zero
     mov  [g_pisel], eax
+    mov  esi, eax
+    sc   eax, 66
+    imul esi, eax               ; top of the item
+    add  eax, esi
+    sub  eax, [g_ch]
+    add  eax, [g_sth]
+    add  eax, [g_hdrh]          ; scrolled by this much its bottom is in view
+    mov  ecx, [g_piscroll]
+    cmp  ecx, eax
+    cmovl ecx, eax
+    cmp  ecx, esi
+    cmovg ecx, esi
+    mov  [g_piscroll], ecx
     inv  perf_clampscroll
     jmp  .zero
 
@@ -2709,6 +2746,7 @@ proc main_message
     mov  dword [g_menukbd], 1
 .menu:
     call [rsi+PG.menu]
+    mov  dword [g_menukbd], 0   ; there may have been nothing to show a menu for
     jmp  .zero
 
 .ctlcolor:
@@ -2759,12 +2797,24 @@ proc main_message
     inv  theme_apply
     jmp  .default
 
-.setfocus:
+.setfocus:                      ; coming back: Del in the filter box must not reach the list
     inv  page_ptr
     mov  rcx, [rax+PG.hList]
     test rcx, rcx
     jz   .zero
+    cmp  dword [g_infilter], 0
+    cmovne rcx, [g_search]
     api  SetFocus, rcx
+    jmp  .zero
+
+.show:                          ; started a second time
+    inv  on_command, ID_TRAYSHOW
+    jmp  .zero
+
+.endsession:                    ; WM_DESTROY does not come when Windows signs out
+    test r12d, r12d
+    jz   .zero
+    inv  settings_save
     jmp  .zero
 
 .tray:
@@ -2817,7 +2867,7 @@ proc main_message
     jmp  .zero
 endproc
 
-; Keep the resource list within bounds and the selection visible, then repaint.
+; Keep the resource list within bounds, then repaint.
 proc perf_clampscroll
     sc   ebx, 66
     mov  ecx, [g_npi]

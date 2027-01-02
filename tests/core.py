@@ -4,18 +4,16 @@ from pathlib import Path
 import statistics
 import shutil
 import subprocess
-import sys
+import tempfile
 import time
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
-baseline = "--baseline" in sys.argv
-src = "build/baseline/src/" if baseline else "src/"
-out = "build/original" if baseline else "build/core"
+out = "build/core"
 Path("build").mkdir(exist_ok=True)
 libs = [arg for line in Path("build.bat").read_text().splitlines()
         for arg in line.split() if arg.startswith("-l")]
-subprocess.run(["nasm", "-Werror", "-O2", "-f", "win64", "-I", src,
+subprocess.run(["nasm", "-Werror", "-O2", "-f", "win64", "-I", "src/",
                 "-o", out+".obj", "tests/core.asm"], check=True)
 mingw = Path(shutil.which("ld")).parent.parent
 subprocess.run(["ld", "-L", mingw/"x86_64-w64-mingw32/lib", "-L", mingw/"lib", "--dll", "-e", "0", "--export-all-symbols", "-o",
@@ -71,8 +69,6 @@ dll.fixture(10, 6)
 dll.sort_rows(page)
 dll.proc_group(page)
 assert ids() == [7, 8, 9, 10, 1, 1, 2, 3, 5], ids()
-if baseline:
-    sys.exit(0)
 
 # One expanded pair at capacity adds a header beyond the process limit.
 dll.fixture(4096, 2)
@@ -98,6 +94,19 @@ dll.command_to_path('"' + 'a'*600 + '"', buf)
 assert not buf.value
 dll.command_to_path('"C:\\Windows\\explorer.exe" /select', buf)
 assert buf.value == r"C:\Windows\explorer.exe", buf.value
+# Unquoted, next to a folder named like its first word.
+with tempfile.TemporaryDirectory() as folder:
+    (Path(folder)/"My").mkdir()
+    (Path(folder)/"My App").mkdir()
+    exe = Path(folder)/"My App"/"run me.exe"
+    exe.touch()
+    for tail in ["", " /b", " /a b"]:
+        dll.command_to_path(str(exe)+tail, buf)
+        assert buf.value == str(exe), buf.value
+dll.fmt_count.argtypes = [c.c_wchar_p, u64]
+for value in [0, 999, 1000, 999999, 1000000, 999999999, 1000000000, 1234567890, 2**32-1]:
+    dll.fmt_count(buf, value)
+    assert buf.value == f"{value:,}", buf.value
 for value, text in [(0,"0 bps"), (1250000,"1.2 Mbps"), (2**64-1,"18.4 Ebps")]:
     dll.fmt_bits(buf, value)
     assert buf.value == text, buf.value

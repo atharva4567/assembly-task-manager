@@ -84,6 +84,7 @@ MI_GRAY    equ 2
 
 WM_APP_TRAY    equ WM_APP+1
 WM_APP_SVCDONE equ WM_APP+2
+WM_APP_SHOW    equ WM_APP+3
 
 TIMER_TICK    equ 1
 TIMER_RESOLVE equ 2

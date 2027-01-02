@@ -158,7 +158,7 @@ d_version:
     dw d_version_end-d_version, 52, 0
     dw __utf16__("VS_VERSION_INFO"), 0
     align 4, db 0
-    dd 0xFEEF04BD, 0x00010000, 0x00010000, 0, 0x00010000, 0, 0x3F, 0, 0x00040004, 1, 0, 0, 0
+    dd 0xFEEF04BD, 0x00010000, 0x00010001, 0, 0x00010001, 0, 0x3F, 0, 0x00040004, 1, 0, 0, 0
     align 4, db 0
 v_strings:
     dw v_strings_end-v_strings, 0, 1
@@ -168,11 +168,11 @@ v_table:
     dw v_strings_end-v_table, 0, 1
     dw __utf16__("040904B0"), 0
     ver_string "FileDescription", "Task Manager (assembly)"
-    ver_string "FileVersion", "1.0.0.0"
+    ver_string "FileVersion", "1.1.0.0"
     ver_string "InternalName", "taskmgr-asm"
     ver_string "OriginalFilename", "taskmgr.exe"
     ver_string "ProductName", "Task Manager in x64 assembly"
-    ver_string "ProductVersion", "1.0.0.0"
+    ver_string "ProductVersion", "1.1.0.0"
 v_strings_end:
     align 4, db 0
 v_vars:

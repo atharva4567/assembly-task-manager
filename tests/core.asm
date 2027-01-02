@@ -1,7 +1,7 @@
 ; Link the same single assembly unit as a test DLL with no startup routine.
 %include "taskmgr.asm"
 global fixture, check_snapshot, sort_rows, proc_group, pages, g_procrows
-global str_copy, fmt_bytes, fmt_bits, command_to_path, group_setopen, layout_info
+global str_copy, fmt_bytes, fmt_bits, fmt_count, command_to_path, group_setopen, layout_info
 section .rdata
 layout_info: dq PG.count, PG.nrows, PR.pid, PR.members, PR.flags, PR.mem, PR.size, PR.grp
 

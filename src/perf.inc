@@ -490,18 +490,21 @@ proc perf_sample
     api  QueryPerformanceCounter, &%$now
     mov  rax, [%$now]
     mov  rcx, [g_plast]
-    mov  [g_plast], rax
     xor  r15d, r15d             ; elapsed, 0 on the first sample
     test rcx, rcx
-    jz   .cpu
+    jz   .stamp
     sub  rax, rcx
     mov  ecx, 10000000
     mul  rcx
     div  qword [g_qpf]
+    cmp  rax, 2000000           ; 200 ms: too soon, as in proc_refresh
+    jb   %$ret
     mov  r15, rax
+.stamp:
+    mov  rax, [%$now]
+    mov  [g_plast], rax
 
     ; ---- processors
-.cpu:
     cmp  dword [g_page], PAGE_PERF
     jne  .counters
     inv  measure_mhz            ; only displayed on the Performance page
@@ -593,7 +596,7 @@ proc perf_sample
     jne  .nextdisk
     api  DeviceIoControl, [rbx+PI.handle], 0x70020, 0, 0, &%$dp, 128, &%$len, 0
     test eax, eax
-    jz   .nextdisk
+    jz   .lost
     inv  rate_update, [%$dp+DISK_PERFORMANCE.BytesRead], &rbx+PI.p, r15
     mov  [rbx+PI.r1], rax
     inv  rate_update, [%$dp+DISK_PERFORMANCE.BytesWritten], &rbx+PI.p+8, r15
@@ -625,6 +628,12 @@ proc perf_sample
     add  rbx, PI.size
     inc  r12d
     jmp  .disk
+.lost:                          ; pulled out
+    xor  eax, eax
+    mov  [rbx+PI.util], eax
+    mov  [rbx+PI.r1], rax
+    mov  [rbx+PI.r2], rax
+    jmp  .notbusiest
 
     ; ---- network
 .network:
